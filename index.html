@@ -21,7 +21,8 @@
   .msg { margin-top: 14px; font-size: 15px; min-height: 22px; }
   .query-box { margin-top: 22px; border-top: 1px dashed #ccc; padding-top: 14px; }
   .query-box button { margin-top: 10px; padding: 10px 18px; font-size: 15px; border-radius: 8px; border: 1px solid #d9534f; background: #fff; color: #d9534f; cursor: pointer; }
-  pre { background: #1d1d1f; color: #7ee787; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  .booking { background: #f5f5f7; border: 1px solid #ddd; border-radius: 10px; padding: 12px 14px; margin-top: 10px; font-size: 15px; line-height: 1.7; }
+  .booking b { font-size: 16px; }
   .hidden { display: none; }
 </style>
 </head>
@@ -96,11 +97,24 @@ async function book() {
 async function query() {
   const phone = document.getElementById("qphone").value.trim();
   const box = document.getElementById("qresult");
-  box.innerHTML = "查詢中…";
+  box.textContent = "查詢中…";
   try {
     const r = await fetch(ENDPOINTS.vuln + "?action=query&phone=" + encodeURIComponent(phone));
     const j = await r.json();
-    box.innerHTML = "<pre>" + JSON.stringify(j, null, 2).replace(/</g, "&lt;") + "</pre>";
+    box.innerHTML = "";
+    if (!j.ok || !j.results.length) { box.textContent = "查無此電話的預約紀錄"; return; }
+    j.results.forEach(function (row) {
+      const div = document.createElement("div");
+      div.className = "booking";
+      const d = new Date(row[3]);
+      const dateStr = isNaN(d) ? row[3] : d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
+      div.innerHTML = "<b></b><br>電話：<span class='p'></span><br>服務：<span class='s'></span><br>預約日期：<span class='d'></span>";
+      div.querySelector("b").textContent = row[0];
+      div.querySelector(".p").textContent = row[1];
+      div.querySelector(".s").textContent = row[2];
+      div.querySelector(".d").textContent = dateStr;
+      box.appendChild(div);
+    });
   } catch (e) { box.textContent = "查詢失敗"; }
 }
 </script>
