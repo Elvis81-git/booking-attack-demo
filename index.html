@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>預約網站資安示範</title>
+<style>
+  body { font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 16px; background: #f5f5f7; color: #1d1d1f; }
+  h1 { font-size: 20px; text-align: center; }
+  .warn { background: #fff3cd; border: 1px solid #e6c87a; border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tabs button { flex: 1; padding: 12px; font-size: 16px; border-radius: 10px; border: 2px solid #ccc; background: #fff; cursor: pointer; }
+  .tabs button.active-vuln { border-color: #d9534f; background: #fdecea; font-weight: bold; }
+  .tabs button.active-safe { border-color: #2e9e5b; background: #e8f6ee; font-weight: bold; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; color: #555; }
+  input, select { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+  .submit { width: 100%; margin-top: 18px; padding: 13px; font-size: 17px; border: none; border-radius: 10px; color: #fff; cursor: pointer; }
+  .submit.vuln { background: #d9534f; }
+  .submit.safe { background: #2e9e5b; }
+  .msg { margin-top: 14px; font-size: 15px; min-height: 22px; }
+  .query-box { margin-top: 22px; border-top: 1px dashed #ccc; padding-top: 14px; }
+  .query-box button { margin-top: 10px; padding: 10px 18px; font-size: 15px; border-radius: 8px; border: 1px solid #d9534f; background: #fff; color: #d9534f; cursor: pointer; }
+  pre { background: #1d1d1f; color: #7ee787; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>💈 示範美髮店・線上預約</h1>
+<div class="warn">⚠️ 這是資安教學示範站。請填<b>假名、假電話</b>，不要填真實個人資料。</div>
+
+<div class="tabs">
+  <button id="tab-vuln" class="active-vuln" onclick="switchTab('vuln')">🔴 漏洞版</button>
+  <button id="tab-safe" onclick="switchTab('safe')">🟢 安全版</button>
+</div>
+
+<div class="card">
+  <label>姓名（假名）</label>
+  <input id="name" placeholder="例如：王小明" maxlength="20">
+  <label>電話（假電話）</label>
+  <input id="phone" placeholder="例如：0912345678" maxlength="15" inputmode="tel">
+  <label>服務項目</label>
+  <select id="service">
+    <option>剪髮</option><option>染髮</option><option>燙髮</option><option>護髮</option>
+  </select>
+  <label>預約日期</label>
+  <input id="date" type="date">
+  <button id="submit" class="submit vuln" onclick="book()">送出預約</button>
+  <div id="msg" class="msg"></div>
+
+  <div id="query-box" class="query-box">
+    <b>查詢我的預約</b>
+    <label>輸入電話查詢</label>
+    <input id="qphone" placeholder="0912345678" maxlength="15" inputmode="tel">
+    <button onclick="query()">查詢</button>
+    <div id="qresult"></div>
+  </div>
+</div>
+
+<script>
+// ===== 老師部署後把兩個端點網址填在這裡 =====
+const ENDPOINTS = {
+  vuln: "PASTE_VULN_ENDPOINT_URL_HERE",
+  safe: "PASTE_SAFE_ENDPOINT_URL_HERE"
+};
+let mode = "vuln";
+
+function switchTab(m) {
+  mode = m;
+  document.getElementById("tab-vuln").className = m === "vuln" ? "active-vuln" : "";
+  document.getElementById("tab-safe").className = m === "safe" ? "active-safe" : "";
+  const btn = document.getElementById("submit");
+  btn.className = "submit " + m;
+  // 安全版故意不提供查詢功能
+  document.getElementById("query-box").className = m === "vuln" ? "query-box" : "query-box hidden";
+  document.getElementById("msg").textContent = "";
+}
+
+async function book() {
+  const data = {
+    name: document.getElementById("name").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    service: document.getElementById("service").value,
+    date: document.getElementById("date").value
+  };
+  const msg = document.getElementById("msg");
+  if (!data.name || !data.phone || !data.date) { msg.textContent = "請填完所有欄位"; return; }
+  msg.textContent = "送出中…";
+  try {
+    const r = await fetch(ENDPOINTS[mode], { method: "POST", body: JSON.stringify(data) });
+    const j = await r.json();
+    msg.textContent = j.ok ? "✅ 預約成功！" : "❌ 預約失敗：" + (j.error || "");
+  } catch (e) { msg.textContent = "❌ 連線失敗（端點網址還沒設定？）"; }
+}
+
+async function query() {
+  const phone = document.getElementById("qphone").value.trim();
+  const box = document.getElementById("qresult");
+  box.innerHTML = "查詢中…";
+  try {
+    const r = await fetch(ENDPOINTS.vuln + "?action=query&phone=" + encodeURIComponent(phone));
+    const j = await r.json();
+    box.innerHTML = "<pre>" + JSON.stringify(j, null, 2).replace(/</g, "&lt;") + "</pre>";
+  } catch (e) { box.textContent = "查詢失敗"; }
+}
+</script>
+</body>
+</html>
